@@ -273,7 +273,12 @@ async function generateWithServer(messages, toolDefinitions, serverUrl) {
     });
   }
 
-  var activeCallId = null;
+  // Pending tool-call ids queued per function name. Each assistant
+  // functionCall pushes its id; the matching tool functionResponse pops the
+  // oldest id for that name. This keeps multi-turn / multi-call histories
+  // from cross-wiring responses to the wrong tool_call_id (which Hermes/vLLM
+  // rejects with 422).
+  var pendingCallIds = {};
   for (var i = 0; i < messages.length; i++) {
     var m = messages[i];
     if (!m || !m.parts) continue;
@@ -289,16 +294,22 @@ async function generateWithServer(messages, toolDefinitions, serverUrl) {
             ? part.functionResponse.response
             : JSON.stringify(part.functionResponse.response || {});
         } catch (e) {}
-        var respCallId = part.functionResponse.id || activeCallId || ("call_" + Math.random().toString(36).slice(2, 9));
+        var fnName = part.functionResponse.name;
+        var queued = pendingCallIds[fnName];
+        var respCallId = part.functionResponse.id
+          || (queued && queued.length ? queued.shift() : null)
+          || ("call_" + Math.random().toString(36).slice(2, 9));
         openaiMessages.push({
           role: "tool",
           tool_call_id: respCallId,
-          name: part.functionResponse.name,
+          name: fnName,
           content: respStr,
         });
       } else if (part.functionCall) {
-        var cid = part.functionCall.id || activeCallId || ("call_" + Math.random().toString(36).slice(2, 9));
-        activeCallId = cid;
+        var cid = part.functionCall.id || ("call_" + Math.random().toString(36).slice(2, 9));
+        var cname = part.functionCall.name;
+        if (!pendingCallIds[cname]) pendingCallIds[cname] = [];
+        pendingCallIds[cname].push(cid);
         openaiMessages.push({
           role: "assistant",
           content: null,
