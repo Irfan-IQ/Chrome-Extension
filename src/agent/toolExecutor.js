@@ -40,13 +40,15 @@ async function autoCapture(state) {
 
     if (privResult && privResult.beforeScreenshot) {
       state.rawScreenshot = privResult.beforeScreenshot;
-      if (privResult.sanitizedScreenshot) {
+      await new Promise(function (resolve) {
         var img = new Image();
         img.onload = function () {
           state.screenshotSize = { width: img.naturalWidth, height: img.naturalHeight };
+          resolve();
         };
+        img.onerror = function () { resolve(); };
         img.src = privResult.beforeScreenshot;
-      }
+      });
     }
   } catch (e) {
     console.warn("[autoCapture]", e && e.message);
