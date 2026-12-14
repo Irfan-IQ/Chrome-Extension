@@ -139,13 +139,23 @@ async function dataUrlToBitmap(dataUrl) {
   return createImageBitmap(blob);
 }
 
+const WORKER_TIMEOUT_MS = 20000;
+
 function runYuNet(image) {
   if (!initialized) {
     return Promise.resolve({ detections: [], error: status.message || 'YuNet not initialized' });
   }
   const id = nextRequestId++;
   const promise = new Promise((resolve, reject) => {
-    pendingYuNet.set(id, { resolve, reject });
+    const timer = setTimeout(() => {
+      if (pendingYuNet.delete(id)) {
+        reject(new Error(`YuNet worker timed out after ${WORKER_TIMEOUT_MS}ms`));
+      }
+    }, WORKER_TIMEOUT_MS);
+    pendingYuNet.set(id, {
+      resolve: (v) => { clearTimeout(timer); resolve(v); },
+      reject: (e) => { clearTimeout(timer); reject(e); },
+    });
   });
   yunetWorker.postMessage({ type: 'detect', id, image }, [image]);
   return promise;
@@ -154,7 +164,15 @@ function runYuNet(image) {
 function runOpenCV(image) {
   const id = nextRequestId++;
   const promise = new Promise((resolve, reject) => {
-    pendingOpenCV.set(id, { resolve, reject });
+    const timer = setTimeout(() => {
+      if (pendingOpenCV.delete(id)) {
+        reject(new Error(`OpenCV worker timed out after ${WORKER_TIMEOUT_MS}ms`));
+      }
+    }, WORKER_TIMEOUT_MS);
+    pendingOpenCV.set(id, {
+      resolve: (v) => { clearTimeout(timer); resolve(v); },
+      reject: (e) => { clearTimeout(timer); reject(e); },
+    });
   });
   opencvWorker.postMessage({ id, image }, [image]);
   return promise;
