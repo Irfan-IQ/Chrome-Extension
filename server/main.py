@@ -146,6 +146,15 @@ async def auth_and_log(request: Request, call_next):
         get_metrics_tracker().record_request(float(ms), is_error=(response.status_code >= 400))
         logger.info(f"{request.method} {request.url.path} {response.status_code} ({ms}ms)")
         return response
+    except HTTPException as exc:
+        # FastAPI will turn this into the proper status; record metrics with
+        # the actual status code instead of mislabelling a 400/429 as a 500.
+        ms = int((time.time() - t0) * 1000)
+        get_metrics_tracker().record_request(float(ms), is_error=(exc.status_code >= 400))
+        logger.info(
+            f"{request.method} {request.url.path} {exc.status_code} ({ms}ms)"
+        )
+        raise
     except Exception as exc:
         ms = int((time.time() - t0) * 1000)
         get_metrics_tracker().record_request(float(ms), is_error=True)
