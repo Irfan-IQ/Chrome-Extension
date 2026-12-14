@@ -4,7 +4,10 @@
 // over every sensitive region using OffscreenCanvas. Returns a sanitized PNG.
 //
 // CoordinateUtils is still a classic script (it's also injected into pages
-// alongside detector.js/contentScript.js) so we read it from window here.
+// alongside detector.js/contentScript.js). Import it as a module so this
+// file does not break when sidepanel.html's script order drifts, and fall
+// back to the window global if the module side-effect was the first to run.
+import { CoordinateUtils as CU_IMPORT } from '../privacy-page/coordinateUtils.js';
 
 var MASK_FILL = "#141414";
 var MASK_LABEL = "#ffffff";
@@ -34,9 +37,9 @@ async function redact(screenshotDataUrl, detections, viewport) {
     throw new Error("createImageBitmap is not available.");
   }
 
-  var CU = window.CoordinateUtils;
+  var CU = (typeof window !== "undefined" && window.CoordinateUtils) || CU_IMPORT;
   if (!CU) {
-    throw new Error("CoordinateUtils is not loaded on window — check sidepanel.html script order.");
+    throw new Error("CoordinateUtils is not loaded — module import failed and no window global.");
   }
 
   var blob = await dataUrlToBlob(screenshotDataUrl);

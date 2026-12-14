@@ -93,4 +93,12 @@
   // Expose on whatever global object exists (window in both content script
   // world and side panel; self in a worker).
   root.CoordinateUtils = api;
-})(typeof window !== "undefined" ? window : self);
+})(typeof window !== "undefined" ? window : (typeof self !== "undefined" ? self : globalThis));
+
+// Also surface the API as an ES-module export so side-panel code (which runs
+// as modules) can import it directly rather than relying on sidepanel.html
+// loading the classic script in the right order. The classic-script global
+// assignment above is still needed for content-script injection.
+export const CoordinateUtils = (typeof window !== "undefined"
+  ? window.CoordinateUtils
+  : (typeof self !== "undefined" ? self.CoordinateUtils : globalThis.CoordinateUtils));

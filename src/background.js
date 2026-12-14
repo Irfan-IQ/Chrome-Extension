@@ -4,13 +4,9 @@
 // Using setPanelBehavior is the officially recommended way to open the
 // side panel on action-icon click without needing an onClicked handler.
 
-chrome.runtime.onInstalled.addListener(() => {
-  chrome.sidePanel
-    .setPanelBehavior({ openPanelOnActionClick: true })
-    .catch((error) => console.error("sidePanel.setPanelBehavior failed:", error));
-});
-
-// Also set it on startup in case the service worker was restarted.
+// Set once at service-worker start. This covers both fresh install (the
+// worker spins up anyway) and restart. Registering an onInstalled handler
+// too would double-call the API on first install and double-log any error.
 chrome.sidePanel
   .setPanelBehavior({ openPanelOnActionClick: true })
   .catch((error) => console.error("sidePanel.setPanelBehavior failed:", error));
