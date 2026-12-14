@@ -167,7 +167,7 @@ function fuse(domDetections, ocrDetections, viewport, screenshotSize) {
       // Treat MAX_CENTRE_DIST as a Chebyshev-ish neighbourhood.
       var dx = (ocrRect.x + ocrRect.width / 2) - domCentre.x;
       var dy = (ocrRect.y + ocrRect.height / 2) - domCentre.y;
-      if (Math.abs(dx) > MAX_CENTRE_DIST && Math.abs(dy) > MAX_CENTRE_DIST) continue;
+      if (Math.abs(dx) > MAX_CENTRE_DIST || Math.abs(dy) > MAX_CENTRE_DIST) continue;
 
       var ioScore = iou(domRect, ocrRect);
       var centDist = Math.sqrt(dx * dx + dy * dy);

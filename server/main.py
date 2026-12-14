@@ -309,6 +309,13 @@ if __name__ == "__main__":
         run_kwargs["limit_concurrency"] = settings.LIMIT_CONCURRENCY
 
     if settings.DEBUG:
+        # Reload mode recreates the process on every file change, which drops
+        # in-flight SSE streams and resets module-level singletons
+        # (ConcurrencyLimiter, QueueCoordinator). Keep this to dev only.
+        logger.warning(
+            "DEBUG mode enabled: uvicorn --reload will interrupt in-flight "
+            "streaming requests on code change. Do not use in production."
+        )
         run_kwargs["reload"] = True
     else:
         run_kwargs["workers"] = settings.WORKERS
