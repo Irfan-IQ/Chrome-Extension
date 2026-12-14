@@ -70,8 +70,13 @@ var PATTERNS = [
     category: "phone",
     confidence: 0.75,
     test: function (t) {
-      var clean = t.replace(/[\s\-.()+]/g, "");
+      var s = t.trim();
+      var hasPlus = /^\+/.test(s);
+      var hasPhoneContext = /(?:phone|tel|telephone|mobile|mob|cell|call|fax|whatsapp|wa)/i.test(s);
+      var hasFormatting = /[\s\-.()]/.test(s);
+      var clean = s.replace(/[\s\-.()+]/g, "");
       if (!/^\+?\d{7,15}$/.test(clean)) return false;
+      if (!hasPlus && !hasPhoneContext && !hasFormatting) return false;
       return clean.replace(/\D/g, "").length >= 7;
     },
     extract: function (t) { return t.trim(); },
@@ -91,8 +96,10 @@ var PATTERNS = [
     category: "ssn",
     confidence: 0.92,
     test: function (t) {
+      var hasAadhaarContext = /(?:aadhaar|aadhar|uid|uidai)/i.test(t);
       var digits = t.replace(/\s/g, "");
-      return /^\d{12}$/.test(digits) && !/^\d{13,}$/.test(digits);
+      if (!/^\d{12}$/.test(digits)) return false;
+      return hasAadhaarContext;
     },
     extract: function (t) { return t.trim(); },
   },
