@@ -155,7 +155,9 @@ async function sendMessage(message, conversationHistory = [], options = {}) {
     throw new Error("Received an invalid response from Gemini.");
   }
 
-  // If preview model returns 404, retry once with standard fallback model
+  // If preview model returns 404, retry once with standard fallback model.
+  // Always adopt the fallback's response+body (even on failure) so error
+  // reporting below reflects the fallback's status, not the stale 404.
   if (!response.ok && response.status === 404 && GEMINI_FALLBACK_ENDPOINT) {
     try {
       const fbResponse = await fetch(GEMINI_FALLBACK_ENDPOINT, {
@@ -166,10 +168,14 @@ async function sendMessage(message, conversationHistory = [], options = {}) {
         },
         body: JSON.stringify(body),
       });
-      if (fbResponse.ok) {
-        response = fbResponse;
-        data = await response.json();
+      let fbData;
+      try {
+        fbData = await fbResponse.json();
+      } catch (_) {
+        fbData = null;
       }
+      response = fbResponse;
+      if (fbData !== null) data = fbData;
     } catch (_) {}
   }
 
