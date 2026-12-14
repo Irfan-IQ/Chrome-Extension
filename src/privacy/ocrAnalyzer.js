@@ -72,6 +72,9 @@ function ensureWorker(onProgress) {
       _initPromise = null;
       debug("[V3 OCR] Worker ready.");
       return w;
+    }, function (err) {
+      _initPromise = null;
+      throw err;
     });
   })();
 
