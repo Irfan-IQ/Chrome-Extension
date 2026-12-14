@@ -33,16 +33,24 @@ async function execute(state, args) {
 
         if (!el && txt) {
           var lower = txt.toLowerCase();
-          var TAGS  = "a, button, [role='tab'], [role='link'], [role='menuitem'], li, span";
+          // Prefer proper interactive targets. li/span wrappers were dropped
+          // because they usually contain the real button and the ancestor
+          // ends up receiving the click instead of the inner element.
+          var TAGS  = "a, button, [role='button'], [role='tab'], [role='link'], [role='menuitem'], input[type='button'], input[type='submit']";
           var nodes = Array.from(document.querySelectorAll(TAGS));
+          var exact = null;
+          var starts = null;
+          var contains = null;
           for (var i = 0; i < nodes.length; i++) {
             var c = nodes[i];
-            if (c.offsetParent !== null &&
-                c.textContent.trim().toLowerCase().includes(lower)) {
-              el = c;
-              break;
-            }
+            if (c.offsetParent === null) continue;
+            var tc = c.textContent.trim().toLowerCase();
+            if (!tc) continue;
+            if (tc === lower) { exact = c; break; }
+            if (!starts && tc.indexOf(lower) === 0) starts = c;
+            if (!contains && tc.indexOf(lower) !== -1) contains = c;
           }
+          el = exact || starts || contains || null;
         }
 
         if (!el) return { found: false };

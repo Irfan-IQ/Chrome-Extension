@@ -186,10 +186,37 @@ var MAX_RESULT_JSON_BYTES = 16 * 1024;
 // every row.
 var MAX_ARRAY_ITEMS = 64;
 
+// Circular-safe deep clone. JSON.parse(JSON.stringify(...)) threw on
+// cycles and the catch returned a stub that lost every tool-result field,
+// so agents saw an empty payload and looped. This walks the tree with a
+// WeakSet to handle cycles, skips functions/undefined, and converts BigInt
+// to a string so downstream JSON.stringify never throws.
+function deepClone(value, seen) {
+  if (value === null || typeof value !== "object") {
+    if (typeof value === "bigint") return value.toString();
+    if (typeof value === "function" || typeof value === "undefined") return undefined;
+    return value;
+  }
+  if (seen.has(value)) return "[Circular]";
+  seen.add(value);
+  if (Array.isArray(value)) {
+    var out = [];
+    for (var i = 0; i < value.length; i++) out.push(deepClone(value[i], seen));
+    return out;
+  }
+  var obj = {};
+  for (var k in value) {
+    if (!Object.prototype.hasOwnProperty.call(value, k)) continue;
+    var v = deepClone(value[k], seen);
+    if (typeof v !== "undefined") obj[k] = v;
+  }
+  return obj;
+}
+
 function sanitizeForLLM(obj) {
   if (!obj || typeof obj !== "object") return obj;
   try {
-    var clone = JSON.parse(JSON.stringify(obj));
+    var clone = deepClone(obj, new WeakSet());
     stripFields(clone);
     return clone;
   } catch (e) {
